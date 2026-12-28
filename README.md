@@ -1,72 +1,60 @@
 # Green Hell Dedicated Server
 
-Servidor dedicado experimental da comunidade, em Rust, para Linux AMD64 e ARM64. A VPS executa o mundo, a ponte TLS e o painel web. Os jogadores usam o jogo licenciado no PC e o [Multiplayer Connect](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases). Projeto independente, sem vínculo oficial com a Creepy Jar.
+Servidor dedicado experimental da comunidade para Linux AMD64 e ARM64. Um único [docker-compose.yml](docker-compose.yml) inicia dois serviços na rede do projeto. O **GHMC** roda o servidor Rust, o painel web e o mundo. O **Nginx** recebe as conexões em `27816/TCP` e as encaminha ao GHMC. Só o Nginx publica uma porta na VPS.
 
-[Baixar uma versão](https://github.com/sshturbo/greenhell-dedicated-server-releases/releases) · [Instalar na VPS](#instalação-na-vps) · [Atualizar](#atualização-e-retorno)
+[Releases e somas SHA-256](https://github.com/sshturbo/greenhell-dedicated-server-releases/releases) · [Instalação](#instalação-na-vps) · [Atualização](#atualização-e-retorno) · [Multiplayer Connect](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases)
 
-> A prévia **v0.7.18-rc.1** usa o [Multiplayer Connect v0.7.18](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases/tag/v0.7.18) em todos os clientes. A arquitetura do pacote depende da VPS. O jogo continua rodando nos PCs dos jogadores. Antes de atualizar um mundo existente, pare o servidor e guarde uma cópia completa. Para voltar à versão anterior, restaure também os dados anteriores.
-
-## Qual pacote baixar
-
-Use `uname -m` na VPS e escolha o arquivo da sua arquitetura na página da versão. Confira o SHA-256 publicado nas notas. As prévias são identificadas como *pre-release*.
-
-| Resultado | Pacote |
-| --- | --- |
-| `x86_64` (Intel ou AMD) | `ghmc-linux-amd64.tar.gz` |
-| `aarch64` (ARM de 64 bits) | `ghmc-linux-arm64.tar.gz` |
-
-Cada pacote contém **ghmc** e **docker-compose.yml**. O executável inclui o **painel compilado e o mapa inicial de Sobrevivência**. A instalação nova cria o mundo automaticamente. A VPS não precisa de Rust, Node.js, Steam, arquivos Unity ou um save do jogo. Os links automáticos *Source code* do GitHub contêm esta documentação. Use o pacote Linux para instalar.
+Esta é uma distribuição independente, sem vínculo oficial com a Creepy Jar. A série 0.7.18 usa o [plugin 0.7.18](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases/tag/v0.7.18) e uma cópia licenciada do jogo em cada PC. Na VPS, o painel compilado e o mapa inicial do servidor estão embutidos no executável. O terreno e as cenas permanecem no cliente.
 
 ## Instalação na VPS
 
-Você precisa de Docker Engine com Compose v2, Traefik com o provedor Docker ativo, um domínio e um certificado TLS válido com a chave correspondente em PEM. Reserve uma pasta exclusiva para o servidor. Faça um ensaio com cópia do mundo antes de migrar uma instalação existente.
+Use Linux de 64 bits, Docker Engine com BuildKit, Docker Compose 2.23.1 ou superior, um domínio apontado para a VPS e um certificado TLS válido com a respectiva chave em PEM. Reserve a porta **27816/TCP**. Restrinja a entrada no firewall ao seu IP durante a configuração inicial. Para um domínio na Cloudflare, use **Somente DNS**.
 
-### 1. Configurar a entrada do Traefik
+### 1. Obtenha a distribuição
 
-Aponte o DNS do domínio para a VPS. No proxy padrão da Cloudflare, use **Somente DNS** para este nome. Libere **27816/TCP** no firewall. No serviço Traefik existente, acrescente a opção e a porta abaixo, preservando as demais entradas. Se configurar o Traefik por arquivo, adicione `entryPoints.ghmc.address` com o valor `:27816/tcp` nesse arquivo.
-
-```yaml
-# Trecho do serviço traefik existente
-command:
-  - "--entrypoints.ghmc.address=:27816/tcp"
-ports:
-  - "27816:27816/tcp"
-```
-
-Recrie o Traefik após alterar sua configuração estática. Reserve a entrada `ghmc` para estes dois roteadores TCP. Restrinja os roteadores HTTPS dos demais sites às entradas web correspondentes. O Compose do jogo usa a rede externa `traefik`. Verifique o nome com `docker network ls`. Se o seu Traefik usar outra rede, execute, por exemplo, `export TRAEFIK_NETWORK=proxy` antes de usar o Compose. Mantenha o mesmo valor nas execuções seguintes.
-
-O Traefik encaminha TLS diretamente ao Rust. Mapas adicionais enviam um seletor antes do TLS, por isso há dois roteadores no mesmo endereço. Mantenha ambos e deixe o PROXY protocol desligado. O login do painel é acessível a quem alcança a porta do jogo. Use senhas individuais fortes. O limite por IP pode ser compartilhado entre clientes atrás do proxy.
-
-### 2. Preparar o pacote e o certificado
-
-Em uma pasta nova e privada, baixe um dos arquivos. O exemplo usa AMD64 e um certificado já emitido para o servidor. Em ARM64, troque `amd64` por `arm64`. Compare o resultado do primeiro comando com a soma da versão antes de extrair. Ajuste os caminhos da origem do certificado e da chave.
+O clone já traz o Compose e os dois executáveis prontos. O Docker identifica a arquitetura e copia apenas o executável correspondente para a imagem local. A VPS dispensa Rust, Node.js, Steam, instalação do jogo e autenticação no repositório de desenvolvimento.
 
 ```bash
-sha256sum ghmc-linux-amd64.tar.gz
-tar -xzf ghmc-linux-amd64.tar.gz
-chmod 755 ghmc
+git clone --depth 1 https://github.com/sshturbo/greenhell-dedicated-server-releases.git ghmc-vps
+cd ghmc-vps
+docker compose version
+```
+
+Se preferir baixar apenas uma arquitetura, execute `uname -m` e escolha um pacote em **Releases**. Compare `sha256sum NOME_DO_PACOTE` com a soma da versão e use `tar -xzf NOME_DO_PACOTE` em uma pasta exclusiva. Cada pacote traz o executável indicado e o mesmo `docker-compose.yml`. Mantenha os nomes originais.
+
+| VPS | Executável na raiz | Pacote de release |
+| --- | --- | --- |
+| `x86_64` (Intel ou AMD) | [ghmc-linux-amd64](ghmc-linux-amd64) | `ghmc-linux-amd64.tar.gz` |
+| `aarch64` (ARM64) | [ghmc-linux-arm64](ghmc-linux-arm64) | `ghmc-linux-arm64.tar.gz` |
+
+### 2. Prepare os dados e o certificado
+
+Na pasta do Compose, ajuste os dois caminhos de origem. Mantenha a chave, os certificados e o progresso fora do Git.
+
+```bash
 sudo install -d -m 700 -o 10001 -g 10001 data data/tls tls
 sudo install -m 600 -o 10001 -g 10001 /caminho/fullchain.pem tls/fullchain.pem
 sudo install -m 600 -o 10001 -g 10001 /caminho/privkey.pem tls/key.pem
 ```
 
-O UID e GID padrão são 10001. O binário lê apenas o par PEM desse domínio. Mantenha o arquivo ACME do Traefik fora do contêiner. Na renovação, substitua os dois PEM com as mesmas permissões e reinicie o serviço com a sala vazia.
+O servidor usa UID e GID 10001 por padrão. A configuração `stream` do Nginx está dentro do Compose. Ela preserva o HTTPS do painel, o protocolo do jogo e o código de seleção de mundos adicionais. O GHMC encerra a conexão TLS e lê os dois PEM. A emissão e a renovação do certificado ficam a cargo do operador. Após renovar os PEM, atualize as cópias com as mesmas permissões e reinicie `ghmc` com a sala vazia.
 
-### 3. Iniciar o servidor
-
-Para uma instalação nova, deixe `data` apenas com a pasta `tls` vazia criada acima. O GHMC cria uma sessão exclusiva em **Sobrevivência, dificuldade Normal, dia zero, 08h00**. O estado inicial do servidor inclui a referência ao mapa da build 21698250 e o ponto de partida. As cenas e o terreno vêm do jogo licenciado de cada jogador.
-
-O progresso fica em `data/world` e a base para novos mundos em `data/worlds/base.dat`. Um reinício ou atualização com o mesmo diretório conserva o mundo. Caso já tenha um mundo, consulte a [migração opcional](#migração-opcional) antes de iniciar.
+### 3. Inicie os dois serviços
 
 ```bash
 docker compose config -q
-docker compose up -d
+docker compose up -d --build
 docker compose exec ghmc /ghmc --ops add-admin dono owner
 docker compose ps
-docker compose logs --tail=50 ghmc
 ```
 
-A imagem base Ubuntu 24.04 é baixada pelo Docker na primeira execução. A criação do primeiro dono é feita uma única vez. A senha é solicitada no terminal. O serviço aguarda uma conta de dono antes de abrir o painel e a porta do jogo. A primeira instalação usa acesso aberto. Restrinja o firewall até configurar o acesso desejado no painel e validar o mundo.
+O primeiro comando valida o Compose. O segundo baixa as imagens base, monta a imagem local com o binário pronto e inicia os dois contêineres. O terceiro cria o dono **apenas na primeira instalação** e pede a senha no terminal. Até esse cadastro, o GHMC aguarda e o painel fica indisponível. O acesso inicial ao jogo é aberto. Ajuste a privacidade e as senhas no painel antes de liberar a porta para os jogadores.
+
+Com o diretório de dados novo, o GHMC cria um mundo de **Sobrevivência, dificuldade Normal, dia zero, 08h00** e gera uma sessão exclusiva. O ponto inicial e a referência à build 21698250 vêm no executável. O progresso fica em `data/world` e a base de novos mundos em `data/worlds/base.dat`. Para começar com uma cópia existente, leia [Migração opcional](#migração-opcional) antes da primeira inicialização.
+
+### 4. Verifique o acesso
+
+Substitua `jogo.example.org` pelo domínio do certificado. O painel usa a mesma porta do jogo. Use uma senha forte e individual. Os limites por IP do servidor podem ser compartilhados entre jogadores atrás do Nginx.
 
 | Acesso | Endereço de exemplo |
 | --- | --- |
@@ -76,11 +64,16 @@ A imagem base Ubuntu 24.04 é baixada pelo Docker na primeira execução. A cria
 | Configuração do diretório no plugin | `[Directory]` e `Endpoint = https://jogo.example.org:27816` |
 
 ```bash
+docker compose exec nginx nginx -t -c /tmp/nginx.conf
 docker compose exec ghmc /ghmc --ops health
 curl --fail --http1.1 https://jogo.example.org:27816/ghmc/v1/servers
 ```
 
 Verifique se a resposta contém `online="true"`. Confirme o estado do mundo e teste uma entrada, saída e reconexão com o plugin da versão indicada nas notas. Teste também um mapa por código se usar servidores adicionais. A verificação de saúde pode passar com o mundo deliberadamente parado.
+
+## Onde ficam os arquivos do painel
+
+Os dois binários incorporam o HTML, o JavaScript, o CSS e as imagens do painel. O GHMC serve a página em `/painel/` e os recursos compilados em `/painel/assets/`. O Nginx encaminha a conexão TCP. Você pode instalar o servidor sem criar uma pasta `static` ou copiar arquivos para o Nginx. Ao atualizar o binário, reconstrua a imagem com `docker compose up -d --build` para atualizar o painel junto.
 
 ## Migração opcional
 
@@ -93,28 +86,28 @@ for arquivo in simulation.dat inventory.dat backpack.dat commit.manifest; do
 done
 ```
 
-Para gerar uma cópia personalizada em uma máquina Linux com o jogo licenciado e um save cooperativo compatível, use o executável da arquitetura **dessa máquina** em uma pasta privada, com bibliotecas compatíveis com Ubuntu 24.04. O importador lê uma parte do save.
+Para gerar uma cópia personalizada em uma máquina Linux com o jogo licenciado e um save cooperativo compatível, use o executável da arquitetura **dessa máquina** em uma pasta privada, com bibliotecas compatíveis com Ubuntu 24.04. O exemplo é para AMD64. Em ARM64, use `./ghmc-linux-arm64`. O importador lê uma parte do save.
 
 ```bash
 umask 077
 mkdir -m 700 world
-./ghmc --import-sim "$PWD/world" "/caminho/Green Hell" "/caminho/MPSlot1.sav" open
+./ghmc-linux-amd64 --import-sim "$PWD/world" "/caminho/Green Hell" "/caminho/MPSlot1.sav" open
 ```
 
 Para migrar um servidor existente, preserve a árvore inteira de dados, incluindo contas, vínculos, configurações e outros mundos. Pare a instalação anterior antes da cópia. Nunca use dois processos sobre os mesmos dados. Na cópia, ajuste o proprietário ao UID do serviço, com diretórios 0700 e arquivos 0600. Guarde o original e o TLS à parte. Se removeu todos os mundos pelo painel, crie ou selecione outro por lá. O servidor respeita essa escolha.
 
 ## Atualização e retorno
 
-1. Com a sala vazia, execute `docker compose exec ghmc /ghmc --ops idle` e `docker compose stop`. Aguarde a parada completa.
-2. Guarde a versão anterior de `ghmc`, do Compose, de toda a pasta `data` e do TLS em local privado fora da VPS. Os backups automáticos dos mundos não substituem essa cópia completa.
-3. Confira a soma SHA-256 do novo pacote, extraia os dois arquivos e execute `docker compose up -d --force-recreate`. Atualize o plugin nos clientes quando necessário.
-4. Verifique painel, diretório e reconexão. Em caso de incompatibilidade, pare o serviço e restaure em outra pasta a versão anterior com a cópia completa correspondente. Evite misturar revisões de arquivos persistentes.
+1. Com a sala vazia, execute `docker compose exec ghmc /ghmc --ops idle` e depois `docker compose stop`. Guarde uma cópia completa dos executáveis, do Compose e das pastas `data` e `tls` em local privado, fora da VPS.
+2. **Se migrar da prévia com Traefik**, retire apenas a antiga publicação de 27816/TCP e a entrada `ghmc` do proxy anterior. Preserve o restante dos sites. O Nginx precisa da porta livre. As pastas de dados e os nomes dos arquivos PEM continuam iguais.
+3. Se instalou pelo Git, execute `git pull --ff-only` na pasta do clone. Se instalou pelo pacote, confira o SHA-256 e extraia o novo pacote na pasta do Compose. Mantenha os dados e o TLS.
+4. Execute `docker compose up -d --build --force-recreate`. Confira os dois serviços, o diretório e a reconexão pelo plugin. Para reverter, pare os serviços e restaure os arquivos e os dados da mesma versão. Ao retornar para um proxy externo, restaure também a configuração anterior da porta.
 
 ## Diagnóstico
 
-- **Aguardando o dono** — consulte `docker compose logs ghmc` e crie a primeira conta no terminal.
-- **Falha de rede** — confira se o Traefik e o GHMC usam a mesma rede Docker externa e se a porta 27816/TCP é publicada apenas pelo Traefik.
-- **Falha TLS** — confira o domínio, a cadeia completa, a chave, o proprietário e as permissões. Um certificado configurado apenas para o HTTPS do Traefik na 443 não chega à ponte.
-- **Logs** — use `docker compose logs -f ghmc`. A leitura do journal do systemd pelo painel não se aplica ao contêiner.
+- **Porta ocupada** — execute `sudo ss -ltnp 'sport = :27816'` e verifique quem já usa a porta.
+- **Falha de imagem** — confirme se o arquivo da arquitetura indicada por `uname -m` está ao lado do Compose e se o BuildKit está ativo.
+- **Falha de TLS** — confira o domínio, o certificado completo, a chave e as permissões. O Compose aceita `GHMC_BIND_IP` para vincular a porta a um IPv4 específico. Por padrão, escuta em `0.0.0.0`.
+- **Logs** — execute `docker compose logs --tail=100 ghmc nginx`. Se o servidor estiver aguardando o dono, finalize o cadastro da etapa 3.
 
-Ao relatar problemas, informe arquitetura, versão, tipo de mundo e o erro sem dados pessoais. Nunca publique chaves, senhas, certificados privados ou saves.
+Ao relatar problemas, informe a arquitetura, a versão e o erro sem dados pessoais. Nunca publique chaves, senhas, certificados privados ou saves.

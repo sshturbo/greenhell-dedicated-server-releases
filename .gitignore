@@ -1,0 +1,8 @@
+data/
+tls/
+.env
+.env.*
+*.pem
+*.key
+*.sav
+*.tar.gz
