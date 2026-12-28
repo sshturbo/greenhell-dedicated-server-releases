@@ -4,6 +4,8 @@ Servidor dedicado experimental da comunidade, em Rust, para Linux AMD64 e ARM64.
 
 [Baixar uma versão](https://github.com/sshturbo/greenhell-dedicated-server-releases/releases) · [Instalar na VPS](#instalação-na-vps) · [Atualizar](#atualização-e-retorno)
 
+> A prévia **v0.7.18-rc.1** usa o [Multiplayer Connect v0.7.18](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases/tag/v0.7.18) em todos os clientes. A arquitetura do pacote depende da VPS. O jogo continua rodando nos PCs dos jogadores. Antes de atualizar um mundo existente, pare o servidor e guarde uma cópia completa. Para voltar à versão anterior, restaure também os dados anteriores.
+
 ## Qual pacote baixar
 
 Use `uname -m` na VPS e escolha o arquivo da sua arquitetura na página da versão. Confira o SHA-256 publicado nas notas. As prévias são identificadas como *pre-release*.
@@ -13,11 +15,11 @@ Use `uname -m` na VPS e escolha o arquivo da sua arquitetura na página da vers�
 | `x86_64` (Intel ou AMD) | `ghmc-linux-amd64.tar.gz` |
 | `aarch64` (ARM de 64 bits) | `ghmc-linux-arm64.tar.gz` |
 
-Cada pacote contém **ghmc** e **docker-compose.yml**. O executável inclui o painel. Os links automáticos *Source code* do GitHub contêm esta documentação. Use o pacote Linux para instalar.
+Cada pacote contém **ghmc** e **docker-compose.yml**. O executável inclui o **painel compilado e o mapa inicial de Sobrevivência**. A instalação nova cria o mundo automaticamente. A VPS não precisa de Rust, Node.js, Steam, arquivos Unity ou um save do jogo. Os links automáticos *Source code* do GitHub contêm esta documentação. Use o pacote Linux para instalar.
 
 ## Instalação na VPS
 
-Você precisa de Docker Engine com Compose v2, Traefik com o provedor Docker ativo, um domínio, certificado TLS válido e um mundo compatível para jogar. Reserve uma pasta exclusiva para o servidor. Faça um ensaio com cópia do mundo antes de migrar uma instalação existente.
+Você precisa de Docker Engine com Compose v2, Traefik com o provedor Docker ativo, um domínio e um certificado TLS válido com a chave correspondente em PEM. Reserve uma pasta exclusiva para o servidor. Faça um ensaio com cópia do mundo antes de migrar uma instalação existente.
 
 ### 1. Configurar a entrada do Traefik
 
@@ -37,7 +39,7 @@ O Traefik encaminha TLS diretamente ao Rust. Mapas adicionais enviam um seletor 
 
 ### 2. Preparar o pacote e o certificado
 
-Em uma pasta nova e privada, baixe um dos arquivos. O exemplo usa AMD64 e um certificado já emitido para o servidor. Ajuste os caminhos da origem do certificado e da chave.
+Em uma pasta nova e privada, baixe um dos arquivos. O exemplo usa AMD64 e um certificado já emitido para o servidor. Em ARM64, troque `amd64` por `arm64`. Compare o resultado do primeiro comando com a soma da versão antes de extrair. Ajuste os caminhos da origem do certificado e da chave.
 
 ```bash
 sha256sum ghmc-linux-amd64.tar.gz
@@ -50,28 +52,11 @@ sudo install -m 600 -o 10001 -g 10001 /caminho/privkey.pem tls/key.pem
 
 O UID e GID padrão são 10001. O binário lê apenas o par PEM desse domínio. Mantenha o arquivo ACME do Traefik fora do contêiner. Na renovação, substitua os dois PEM com as mesmas permissões e reinicie o serviço com a sala vazia.
 
-### 3. Usar um mundo
+### 3. Iniciar o servidor
 
-Para o primeiro servidor aberto, copie uma revisão íntegra de um mundo GHMC compatível, parado e sem perfis privados. Um arquivo `.sav` sozinho não é um mundo GHMC. O jogo e a Steam não são necessários na VPS.
+Para uma instalação nova, deixe `data` apenas com a pasta `tls` vazia criada acima. O GHMC cria uma sessão exclusiva em **Sobrevivência, dificuldade Normal, dia zero, 08h00**. O estado inicial do servidor inclui a referência ao mapa da build 21698250 e o ponto de partida. As cenas e o terreno vêm do jogo licenciado de cada jogador.
 
-```bash
-sudo install -d -m 700 -o 10001 -g 10001 data/world
-for arquivo in simulation.dat inventory.dat backpack.dat commit.manifest; do
-  sudo install -m 600 -o 10001 -g 10001 "/copia/world/$arquivo" data/world/ || exit 1
-done
-```
-
-Para gerar a primeira cópia em uma máquina Linux com o jogo licenciado e um save cooperativo compatível, use o executável da arquitetura **dessa máquina** em uma pasta privada, com bibliotecas compatíveis com Ubuntu 24.04. O importador lê uma parte do save.
-
-```bash
-umask 077
-mkdir -m 700 world
-./ghmc --import-sim "$PWD/world" "/caminho/Green Hell" "/caminho/MPSlot1.sav" open
-```
-
-Para migrar um servidor existente, preserve a árvore inteira de dados, incluindo contas, vínculos, configurações e outros mundos. Pare a instalação anterior antes da cópia. Nunca use dois processos sobre os mesmos dados. Na cópia, ajuste o proprietário ao UID do serviço, com diretórios 0700 e arquivos 0600. Guarde o original e o TLS à parte. Se iniciar o painel sem mapa, o mundo ficará parado. Copie os dados com o serviço parado, reinicie e selecione o mundo no painel.
-
-### 4. Iniciar
+O progresso fica em `data/world` e a base para novos mundos em `data/worlds/base.dat`. Um reinício ou atualização com o mesmo diretório conserva o mundo. Caso já tenha um mundo, consulte a [migração opcional](#migração-opcional) antes de iniciar.
 
 ```bash
 docker compose config -q
@@ -81,7 +66,7 @@ docker compose ps
 docker compose logs --tail=50 ghmc
 ```
 
-A imagem base Ubuntu 24.04 é baixada pelo Docker na primeira execução. A criação do primeiro dono é feita uma única vez. A senha é solicitada no terminal. O serviço aguarda uma conta de dono antes de abrir a ponte. A primeira instalação usa acesso aberto. Restrinja o firewall até configurar o acesso desejado no painel e validar o mundo.
+A imagem base Ubuntu 24.04 é baixada pelo Docker na primeira execução. A criação do primeiro dono é feita uma única vez. A senha é solicitada no terminal. O serviço aguarda uma conta de dono antes de abrir o painel e a porta do jogo. A primeira instalação usa acesso aberto. Restrinja o firewall até configurar o acesso desejado no painel e validar o mundo.
 
 | Acesso | Endereço de exemplo |
 | --- | --- |
@@ -95,7 +80,28 @@ docker compose exec ghmc /ghmc --ops health
 curl --fail --http1.1 https://jogo.example.org:27816/ghmc/v1/servers
 ```
 
-Confirme o estado do mundo e teste uma entrada, saída e reconexão com o plugin da versão indicada nas notas. Teste também um mapa por código se usar servidores adicionais. A verificação de saúde pode passar com o mundo deliberadamente parado.
+Verifique se a resposta contém `online="true"`. Confirme o estado do mundo e teste uma entrada, saída e reconexão com o plugin da versão indicada nas notas. Teste também um mapa por código se usar servidores adicionais. A verificação de saúde pode passar com o mundo deliberadamente parado.
+
+## Migração opcional
+
+Para começar com um mundo personalizado no lugar da base embutida, copie antes do primeiro início uma revisão íntegra de um mundo GHMC compatível, parado e sem perfis privados. Um arquivo `.sav` sozinho não é um mundo GHMC.
+
+```bash
+sudo install -d -m 700 -o 10001 -g 10001 data/world
+for arquivo in simulation.dat inventory.dat backpack.dat commit.manifest; do
+  sudo install -m 600 -o 10001 -g 10001 "/copia/world/$arquivo" data/world/ || exit 1
+done
+```
+
+Para gerar uma cópia personalizada em uma máquina Linux com o jogo licenciado e um save cooperativo compatível, use o executável da arquitetura **dessa máquina** em uma pasta privada, com bibliotecas compatíveis com Ubuntu 24.04. O importador lê uma parte do save.
+
+```bash
+umask 077
+mkdir -m 700 world
+./ghmc --import-sim "$PWD/world" "/caminho/Green Hell" "/caminho/MPSlot1.sav" open
+```
+
+Para migrar um servidor existente, preserve a árvore inteira de dados, incluindo contas, vínculos, configurações e outros mundos. Pare a instalação anterior antes da cópia. Nunca use dois processos sobre os mesmos dados. Na cópia, ajuste o proprietário ao UID do serviço, com diretórios 0700 e arquivos 0600. Guarde o original e o TLS à parte. Se removeu todos os mundos pelo painel, crie ou selecione outro por lá. O servidor respeita essa escolha.
 
 ## Atualização e retorno
 
