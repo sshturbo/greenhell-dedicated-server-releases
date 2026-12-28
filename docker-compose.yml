@@ -1,5 +1,4 @@
 # Linux AMD64 e ARM64. Docker Compose 2.23.1+ com BuildKit.
-# Só o Nginx publica a porta. Os certificados pertencem ao servidor Rust.
 services:
   ghmc:
     build:
@@ -13,6 +12,8 @@ services:
         CMD ["--ops", "docker"]
     user: "${GHMC_UID:-10001}:${GHMC_GID:-10001}"
     init: true
+    ports:
+      - "127.0.0.1:${GHMC_LOCAL_PORT:-27817}:27816/tcp"
     restart: unless-stopped
     stop_grace_period: 4m
     read_only: true
@@ -40,57 +41,6 @@ services:
       timeout: 12s
       retries: 3
       start_period: 90s
-    logging:
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  nginx:
-    image: nginx:stable-alpine
-    depends_on:
-      ghmc:
-        condition: service_started
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        cat > /tmp/nginx.conf <<'NGINX'
-        worker_processes 1;
-        pid /tmp/nginx.pid;
-        error_log stderr warn;
-        events { worker_connections 1024; }
-        stream {
-          # DNS interno do Docker. Acompanha a recriação do contêiner ghmc.
-          resolver 127.0.0.11 ipv6=off valid=5s;
-          resolver_timeout 3s;
-          upstream ghmc_backend {
-            zone ghmc_backend 64k;
-            server ghmc:27816 resolve;
-          }
-          server {
-            listen 27816;
-            proxy_connect_timeout 5s;
-            proxy_timeout 1h;
-            proxy_socket_keepalive on;
-            proxy_pass ghmc_backend;
-          }
-        }
-        NGINX
-        exec nginx -c /tmp/nginx.conf -g 'daemon off;'
-    user: "101:101"
-    restart: unless-stopped
-    read_only: true
-    security_opt: ["no-new-privileges:true"]
-    cap_drop: [ALL]
-    tmpfs:
-      - /tmp:rw,nosuid,nodev,noexec,mode=1777,size=8m
-      - /var/cache/nginx:rw,nosuid,nodev,noexec,mode=1777,size=8m
-    ports:
-      - "${GHMC_BIND_IP:-0.0.0.0}:27816:27816/tcp"
-    healthcheck:
-      test: ["CMD", "nginx", "-t", "-q", "-c", "/tmp/nginx.conf"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
     logging:
       options:
         max-size: "10m"
