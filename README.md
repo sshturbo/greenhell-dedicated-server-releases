@@ -4,7 +4,7 @@ O [docker-compose.yml](docker-compose.yml) inicia **somente o servidor GHMC**. O
 
 [Releases e somas SHA-256](https://github.com/sshturbo/greenhell-dedicated-server-releases/releases) · [Instalação](#instalação-na-vps) · [Proxy externo](#proxy-externo) · [Atualização](#atualização-e-retorno)
 
-Projeto experimental da comunidade, sem vínculo oficial com a Creepy Jar. A série 0.7.18 usa o [Multiplayer Connect 0.7.18](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases/tag/v0.7.18) e uma cópia licenciada do jogo em cada PC. As cenas e o terreno ficam no cliente.
+Projeto experimental da comunidade, sem vínculo oficial com a Creepy Jar. A série 0.7.19 usa o [Multiplayer Connect 0.7.19](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases/tag/v0.7.19-installer.2) e uma cópia licenciada do jogo em cada PC. As cenas e o terreno ficam no cliente.
 
 ## Instalação na VPS
 
@@ -46,12 +46,15 @@ Para migrar um mundo, leia [Migração opcional](#migração-opcional) antes da 
 ```bash
 docker compose config -q
 docker compose up -d --build
-docker compose exec ghmc /ghmc --ops add-admin dono owner
 docker compose ps
 docker compose port ghmc 27816
 ```
 
-O terceiro comando cria o dono **apenas na primeira instalação** e solicita a senha no terminal. Antes desse cadastro, o GHMC aguarda e o painel fica indisponível. A última linha deve mostrar `127.0.0.1:27817`. Caso a porta local já esteja em uso, defina `GHMC_LOCAL_PORT=27818` em `.env` antes de iniciar e ajuste os destinos dos proxies. A porta pública do jogo continua sendo 27816/TCP.
+### Primeiro acesso
+
+Em uma instalação nova, o GHMC cria uma conta temporária. Consulte o usuário e a senha no terminal da VPS com `sudo cat data/primeiro-acesso.txt`. Abra o painel após configurar o proxy e troque as duas credenciais. O arquivo temporário é removido após a troca. Guarde os dados de acesso em local seguro. Se a instalação já tiver um administrador, entre com a conta existente.
+
+A última linha deve mostrar `127.0.0.1:27817`. Caso a porta local já esteja em uso, defina `GHMC_LOCAL_PORT=27818` em `.env` antes de iniciar e ajuste os destinos dos proxies. A porta pública do jogo continua sendo 27816/TCP.
 
 Uma instalação nova cria uma sessão de **Sobrevivência, dificuldade Normal, dia zero, 08h00**. O executável inclui a referência à build 21698250 e o ponto inicial. O progresso fica em `data/world` e a base para novos mundos em `data/worlds/base.dat`. O acesso inicial ao jogo é aberto. Restrinja a entrada no firewall ao seu IP durante a configuração.
 

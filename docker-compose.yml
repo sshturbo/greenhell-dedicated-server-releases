@@ -1,4 +1,6 @@
 # Linux AMD64 e ARM64. Docker Compose 2.23.1+ com BuildKit.
+# Primeiro acesso na VPS: sudo cat data/primeiro-acesso.txt
+# Depois de iniciar, configure o proxy externo para a porta local 27817.
 services:
   ghmc:
     build:
