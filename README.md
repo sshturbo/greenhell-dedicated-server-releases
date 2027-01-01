@@ -4,7 +4,7 @@ O [docker-compose.yml](docker-compose.yml) inicia **somente o servidor GHMC**. O
 
 [Releases e somas SHA-256](https://github.com/sshturbo/greenhell-dedicated-server-releases/releases) · [Instalação](#instalação-na-vps) · [Proxy externo](#proxy-externo) · [Atualização](#atualização-e-retorno)
 
-Projeto experimental da comunidade, sem vínculo oficial com a Creepy Jar. O servidor 0.7.20-rc.1 usa o [Multiplayer Connect 0.7.23](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases/tag/v0.7.23) e uma cópia licenciada do jogo em cada PC. As cenas e o terreno ficam no cliente.
+Projeto experimental da comunidade, sem vínculo oficial com a Creepy Jar. O servidor 0.7.21-rc.1 usa o [Multiplayer Connect 0.7.23](https://github.com/sshturbo/greenhell-multiplayer-connect-releases/releases/tag/v0.7.23) e uma cópia licenciada do jogo em cada PC. As cenas e o terreno ficam no cliente.
 
 ## Instalação na VPS
 
